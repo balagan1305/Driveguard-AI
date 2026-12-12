@@ -47,13 +47,17 @@ class HeadPoseEstimator:
             image_points,
             camera_matrix,
             distortion_coefficients,
-            flags=cv2.SOLVEPNP_ITERATIVE
+            flags=cv2.SOLVEPNP_SQPNP
         )
 
         if not success:
             return None
 
         rotation_matrix, _ = cv2.Rodrigues(rotation_vector)
+
+        # Align the 3D face-model coordinate frame with the camera frame.
+        coordinate_correction = np.diag([1.0, -1.0, -1.0])
+        rotation_matrix = rotation_matrix @ coordinate_correction
 
         angles = cv2.RQDecomp3x3(rotation_matrix)[0]
 
