@@ -372,7 +372,7 @@ It cannot guarantee driver wakefulness or prevent accidents. It must never repla
 
 ## 🚀 Live Demo
 **Streamlit Community Cloud account** [https://share.streamlit.io/?utm_source=chatgpt.com]
-**Streamlit Dashboard:** [Open DRIVEGUARD AI]
+**Streamlit Dashboard:** To Open DRIVEGUARD AI [https://driveguard-ai-sri.streamlit.app/]
 
 Launch the interactive dashboard to explore live webcam monitoring, facial behaviour analysis, real-time detection metrics and browser-based audio alerts.
 
