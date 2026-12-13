@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 import threading
@@ -11,6 +10,10 @@ from streamlit_webrtc import webrtc_streamer, VideoProcessorBase
 import av
 
 ROOT = Path(__file__).resolve().parent.parent
+audio_alert_component = components.declare_component(
+    "driveguard_audio",
+    path=str(ROOT / "dashboard" / "audio_component")
+)
 sys.path.insert(0, str(ROOT))
 
 from src.face_detection import FaceDetector
@@ -238,6 +241,7 @@ st.divider()
 
 st.markdown("### Live Camera Monitoring")
 
+
 ctx = webrtc_streamer(
     key="driveguard-live",
     video_processor_factory=DriveGuardProcessor,
@@ -245,8 +249,14 @@ ctx = webrtc_streamer(
         "video": True,
         "audio": False
     },
+    rtc_configuration={
+        "iceServers": [
+            {"urls": ["stun:stun.l.google.com:19302"]}
+        ]
+    },
     async_processing=True
 )
+
 
 if ctx.state.playing:
     st.success("Camera monitoring is active")
@@ -257,18 +267,31 @@ st.divider()
 
 st.markdown("### Live Monitoring Metrics")
 
+
 @st.fragment(run_every="1s")
 def live_metrics():
+
     processor = ctx.video_processor
 
     if not ctx.state.playing or processor is None:
+        audio_alert_component(
+            status="WAITING",
+            key="driveguard_audio_alert"
+        )
         st.info("Start camera monitoring to see live metrics.")
         return
 
     with processor.metrics_lock:
         snapshot = processor.metrics.copy()
 
+    # Send current detection status to browser audio component
+    audio_alert_component(
+        status=snapshot["status"],
+        key="driveguard_audio_alert"
+    )
+
     row1 = st.columns(5)
+
     row1[0].metric("Status", snapshot["status"])
     row1[1].metric("EAR", f'{snapshot["ear"]:.3f}')
     row1[2].metric("MAR", f'{snapshot["mar"]:.3f}')
@@ -276,53 +299,12 @@ def live_metrics():
     row1[4].metric("Blinks / Min", snapshot["blink_frequency"])
 
     row2 = st.columns(5)
+
     row2[0].metric("Total Yawns", snapshot["yawn_count"])
     row2[1].metric("Pitch", f'{snapshot["pitch"]:.1f}°')
     row2[2].metric("Yaw", f'{snapshot["yaw"]:.1f}°')
     row2[3].metric("Roll", f'{snapshot["roll"]:.1f}°')
     row2[4].metric("FPS", f'{snapshot["fps"]:.1f}')
 
+
 live_metrics()
-
-st.divider()
-st.markdown("### Performance Dashboard")
-
-if RESULTS_FILE.exists():
-    import json
-
-    with open(RESULTS_FILE, "r") as file:
-        results = json.load(file)
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric("Average FPS", results["average_fps"])
-    col2.metric(
-        "Face Detection",
-        f'{results["face_detection_percentage"]}%'
-    )
-    col3.metric(
-        "Pipeline Latency",
-        f'{results["detection_pipeline_latency"]["average_ms"]} ms'
-    )
-
-st.divider()
-
-st.markdown("### Detection Features")
-
-st.markdown("""
-- 👁️ EAR-based eye closure detection
-- 🥱 Sustained yawning detection
-- ⚠️ Visual drowsiness warnings
-- 📊 Performance benchmarking
-
-- 👁️ Blink-frequency monitoring
-- 🧭 Head-pose estimation (pitch, yaw and roll)
-- 📈 Live monitoring metrics
-""")
-
-st.warning(
-    "Research prototype only. Not automotive-grade. "
-    "It does not replace driver attention or certified vehicle safety systems."
-)
-
-st.caption("Built with Python, OpenCV, MediaPipe and Streamlit.")
